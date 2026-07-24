@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mini Farm Island 3D</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.9.1/nipplejs.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Kanit', sans-serif; user-select: none; -webkit-user-select: none; background: #87CEEB; touch-action: none; }
+        #game-container { width: 100vw; height: 100vh; display: block; }
+        .glass { background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 16px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); color: #333; }
+        
+        #top-bar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 15px; z-index: 10; font-size: 14px; padding: 10px 20px; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: 0 4px 6px rgba(0,0,0,0.1); flex-wrap: wrap; justify-content: center; }
+        .top-stat { font-weight: bold; color: #333; display: flex; align-items: center; gap: 5px;}
+        @media (min-width: 768px) { #top-bar { font-size: 18px; gap: 20px; } }
+        
+        .btn { background: rgba(255, 255, 255, 0.6); border: none; padding: 8px 16px; border-radius: 8px; font-family: 'Kanit', sans-serif; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn:hover { background: rgba(255, 255, 255, 0.9); transform: scale(1.05); }
+        .btn:disabled { opacity: 0.5; pointer-events: none; }
+        
+        #bottom-bar { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px; display: flex; gap: 10px; z-index: 10; max-width: 90vw; overflow-x: auto; }
+        .seed-card { width: 60px; min-width: 60px; text-align: center; padding: 5px; border-radius: 12px; cursor: pointer; transition: all 0.2s; border: 2px solid transparent; }
+        .seed-card:hover { background: rgba(255,255,255,0.4); }
+        .seed-card.active { border-color: #4CAF50; background: rgba(76, 175, 80, 0.2); }
+        .seed-icon { font-size: 24px; margin-bottom: 2px; }
+        .seed-price { font-size: 11px; font-weight: 600; color: #ff5722; }
+        @media (min-width: 768px) { .seed-card { width: 75px; min-width: 75px; padding: 10px; } .seed-icon { font-size: 30px; } .seed-price { font-size: 13px; } }
+
+        #shop-btn { position: absolute; top: 70px; right: 20px; font-size: 16px; padding: 10px; z-index: 10; }
+        @media (min-width: 768px) { #shop-btn { top: 20px; font-size: 18px; padding: 10px 20px; } }
+
+        .modal-overlay { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center; z-index: 40; opacity: 1; transition: opacity 0.3s; }
+        .modal-overlay.hidden { opacity: 0; pointer-events: none; }
+        .modal-content { padding: 20px; width: 400px; max-width: 90vw; text-align: center; max-height: 80vh; overflow-y: auto; }
+        @media (min-width: 768px) { .modal-content { padding: 30px; } }
+        
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 2px solid rgba(255,255,255,0.3); padding-bottom: 10px; }
+        .tab-btn { flex: 1; background: none; border: none; font-size: 15px; font-family: 'Kanit'; cursor: pointer; color: #555; transition: color 0.2s; padding: 5px; }
+        .tab-btn.active { color: #000; font-weight: bold; background: rgba(255,255,255,0.3); border-radius: 8px; }
+        
+        .shop-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; margin-bottom: 10px; background: rgba(255,255,255,0.4); border-radius: 8px; font-size: 14px; text-align: left;}
+        
+        #quiz-q, #well-quiz-q { font-size: 24px; font-weight: bold; margin-bottom: 20px; word-wrap: break-word; }
+        .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        .floating-text { position: absolute; font-size: 24px; font-weight: bold; pointer-events: none; animation: floatUp 1.5s forwards; z-index: 30; text-shadow: 1px 1px 2px white; }
+        @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-50px) scale(1.2); opacity: 0; } }
+
+        #robot-label, .island-label { position: absolute; padding: 5px 10px; font-weight: bold; font-size: 12px; pointer-events: none; z-index: 5; transition: background 0.3s; color: #333;}
+        .island-label { background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(4px); border-radius: 8px; border: 1px solid rgba(255,255,255,0.6); }
+
+        #joystick-zone { position: absolute; bottom: 20px; left: 20px; width: 120px; height: 120px; z-index: 20; }
+        @media (min-width: 768px) { #joystick-zone { display: none; } }
+        #controls-hint { position: absolute; bottom: 20px; left: 20px; color: white; text-shadow: 1px 1px 2px black; font-size: 14px; pointer-events: none; }
+        @media (max-width: 767px) { #controls-hint { display: none; } }
+
+        /* Notification Toast */
+        #toast { position: absolute; top: -50px; left: 50%; transform: translateX(-50%); background: #4CAF50; color: white; padding: 10px 20px; border-radius: 20px; font-weight: bold; transition: top 0.5s; z-index: 50; }
+        #toast.show { top: 80px; }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+    <div id="joystick-zone"></div>
+    <div id="controls-hint">เดินหุ่นยนต์: W A S D<br>หมุนกล้อง: ลากเมาส์</div>
+    <div id="toast">⭐ เลเวลอัป! ปลดล็อคเกาะใหม่แล้ว</div>
+
+    <!-- UI Overlay -->
+    <div id="top-bar" class="glass">
+        <div>⭐ Lv.<span id="level-display">1</span> (<span id="exp-display">0/100</span>)</div>
+        <div>💰 เงิน: <span id="money-display">100</span></div>
+        <div>💧 น้ำ: <span id="water-display">0</span></div>
+        <div class="top-stat" title="เลเวลบ้าน">🏡 Lv.<span id="house-lv-top">1</span></div>
+        <button class="btn" style="padding: 5px 15px; background: #FFD700; color: #333;" onclick="sellAll()">ขายทั้งหมด</button>
+        <button class="btn" id="btn-save-game" style="padding: 5px 15px; background: #2196F3; color: white;" onclick="manualSaveGame()">💾 บันทึกเกม</button>
+    </div>
+
+    <button id="shop-btn" class="btn glass" onclick="openShop()">🏪 ร้านค้า</button>
+
+    <div id="bottom-bar" class="glass" id="seed-bar">
+        <div class="seed-card active" onclick="selectSeed('tomato')" id="seed-tomato">
+            <div class="seed-icon">🍅</div><div style="font-size: 11px;">มะเขือเทศ</div><div class="seed-price">10 💰</div>
+        </div>
+        <div class="seed-card" onclick="selectSeed('carrot')" id="seed-carrot">
+            <div class="seed-icon">🥕</div><div style="font-size: 11px;">แครอท</div><div class="seed-price">20 💰</div>
+        </div>
+        <div class="seed-card" onclick="selectSeed('cabbage')" id="seed-cabbage">
+            <div class="seed-icon">🥬</div><div style="font-size: 11px;">กะหล่ำปลี</div><div class="seed-price">50 💰</div>
+        </div>
+        <div class="seed-card" onclick="selectSeed('corn')" id="seed-corn">
+            <div class="seed-icon">🌽</div><div style="font-size: 11px;">ข้าวโพด</div><div class="seed-price">100 💰</div>
+        </div>
+        <div class="seed-card" onclick="selectSeed('pumpkin')" id="seed-pumpkin">
+            <div class="seed-icon">🎃</div><div style="font-size: 11px;">ฟักทอง</div><div class="seed-price">250 💰</div>
+        </div>
+        <div class="seed-card" onclick="selectSeed('eggplant')" id="seed-eggplant">
+            <div class="seed-icon">🍆</div><div style="font-size: 11px;">มะเขือม่วง</div><div class="seed-price">500 💰</div>
+        </div>
+    </div>
+
+    <div id="robot-label" class="glass">QUIZ 🤖</div>
+    <div id="island2-label" class="island-label" style="display:none;">🔒 เกาะปศุสัตว์ (Lv.3)</div>
+    <div id="island3-label" class="island-label" style="display:none;">🔒 เกาะพืชผล (Lv.5)</div>
+
+    <!-- Shop Modal -->
+    <div id="shop-modal" class="modal-overlay hidden">
+        <div class="modal-content glass">
+            <h2>ร้านค้า</h2>
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('seeds')">ผัก</button>
+                <button class="tab-btn" onclick="switchTab('animals')">สัตว์</button>
+                <button class="tab-btn" onclick="switchTab('build')">ก่อสร้าง</button>
+            </div>
+            
+            <div id="tab-seeds">
+                <div class="shop-item"><span>🍅 มะเขือเทศ (โต 5 วิ)</span><span>ทุน 10 / ขาย 25</span></div>
+                <div class="shop-item"><span>🥕 แครอท (โต 8 วิ)</span><span>ทุน 20 / ขาย 60</span></div>
+                <div class="shop-item"><span>🥬 กะหล่ำปลี (โต 12 วิ)</span><span>ทุน 50 / ขาย 200</span></div>
+                <div class="shop-item"><span>🌽 ข้าวโพด (โต 20 วิ)</span><span>ทุน 100 / ขาย 400</span></div>
+                <div class="shop-item"><span>🎃 ฟักทอง (โต 35 วิ)</span><span>ทุน 250 / ขาย 1000</span></div>
+                <div class="shop-item"><span>🍆 มะเขือม่วง (โต 60 วิ)</span><span>ทุน 500 / ขาย 2500</span></div>
+                <p style="font-size: 12px; color: #555;">*เลือกเมล็ดได้ที่แถบด้านล่างหน้าจอ</p>
+            </div>
+
+            <div id="tab-animals" style="display: none;">
+                <div class="shop-item">
+                    <div>🐔 <b>ไก่</b><br><span style="font-size:11px; color:#555;">ได้ ไข่ (ขาย 50) ทุก 15 วิ</span></div>
+                    <button class="btn" onclick="buyAnimal('chicken')">200 💰</button>
+                </div>
+                <div class="shop-item">
+                    <div>🐷 <b>หมู</b><br><span style="font-size:11px; color:#555;">ได้ เห็ด (ขาย 150) ทุก 30 วิ</span></div>
+                    <button class="btn" onclick="buyAnimal('pig')">500 💰</button>
+                </div>
+                <div class="shop-item">
+                    <div>🐮 <b>วัว</b><br><span style="font-size:11px; color:#555;">ได้ นม (ขาย 350) ทุก 45 วิ</span></div>
+                    <button class="btn" onclick="buyAnimal('cow')">1000 💰</button>
+                </div>
+                <p style="font-size: 12px; color: #f44336;">*ต้องปลดล็อคเกาะปศุสัตว์ (Lv.3) ก่อนซื้อ</p>
+            </div>
+
+            <div id="tab-build" style="display: none;">
+                <div class="shop-item">
+                    <span>ขยายแปลงผัก (<span id="plots-count">6</span>/24)</span>
+                    <button class="btn" id="btn-buy-plot" onclick="buyPlot()">150 💰</button>
+                </div>
+                <div class="shop-item">
+                    <span>อัปเกรดบ้าน (Lv <span id="house-lv-display">1</span>)</span>
+                    <button class="btn" id="btn-buy-house" onclick="buyHouse()">300 💰</button>
+                </div>
+            </div>
+            <button class="btn close-modal" onclick="closeShop()">ปิด</button>
+        </div>
+    </div>
+
+    <!-- Level Up Modal -->
+    <div id="level-up-modal" class="modal-overlay hidden">
+        <div class="modal-content glass" style="border-color: #ffd700; border-width: 3px;">
+            <h2>🎉 Level Up!</h2>
+            <p>ยินดีด้วย! คุณเลื่อนระดับเป็น <b>Lv.<span id="lu-level">2</span></b></p>
+            <p id="lu-unlock-msg" style="color: #FF5722; font-weight: bold; font-size: 14px;"></p>
+            <p style="font-size: 20px;">รางวัล: <span style="color: #4CAF50; font-weight: bold;">+500 💰</span></p>
+            <button class="btn" style="width: 100%; margin-top: 15px; background: #FFD700; color: #333;" onclick="closeLevelUp()">รับรางวัล</button>
+        </div>
+    </div>
+
+    <!-- Quiz Modals -->
+    <div id="quiz-modal" class="modal-overlay hidden">
+        <div class="modal-content glass" style="background:#E8ECEB; border-color:#2196F3;">
+            <h2 id="quiz-title" style="margin-top:0;">🤖 คำถาม</h2>
+            <p id="quiz-subtitle" style="font-size:14px;">ตอบถูกรับบัฟ / หยดน้ำ</p>
+            <div id="quiz-q" style="font-size: 20px; font-weight: bold; margin: 20px 0;">Question</div>
+            <div class="quiz-grid">
+                <button class="btn quiz-btn" style="background:#2196F3; color:white; font-size:16px; padding:10px;"></button>
+                <button class="btn quiz-btn" style="background:#2196F3; color:white; font-size:16px; padding:10px;"></button>
+                <button class="btn quiz-btn" style="background:#2196F3; color:white; font-size:16px; padding:10px;"></button>
+                <button class="btn quiz-btn" style="background:#2196F3; color:white; font-size:16px; padding:10px;"></button>
+            </div>
+            <button class="btn" style="margin-top:20px; background:#F44336; color:white; width:100%;" onclick="closeQuiz()">ปิดหน้าต่าง</button>
+        </div>
+    </div>
+
+    <!-- Auth Modal (Login/Register) -->
+    <div id="auth-modal" class="modal-overlay">
+        <div class="modal-content glass" style="border-color: #2196F3; border-width: 3px;">
+            <h2 id="auth-title">เข้าสู่ระบบ</h2>
+            <div style="margin-bottom: 15px;">
+                <input type="text" id="auth-user" placeholder="Username" style="width: 80%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <input type="password" id="auth-pass" placeholder="Password" style="width: 80%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc;">
+            </div>
+            <p id="auth-msg" style="color: #F44336; font-size: 14px; min-height: 20px;"></p>
+            
+            <button class="btn" id="btn-login" style="width: 85%; margin-bottom: 10px; background: #4CAF50; color: white;" onclick="handleAuth('login')">เข้าสู่ระบบ</button>
+            <button class="btn" id="btn-register" style="width: 85%; background: #2196F3; color: white;" onclick="handleAuth('register')">สมัครสมาชิกใหม่</button>
+            
+            <div id="auth-loading" style="display: none; margin-top: 15px; font-weight: bold; color: #555;">กำลังโหลด... ⏳</div>
+        </div>
+    </div>
+
+    <script>
+        // --- Auth & Cloud Save ---
+        const APPSCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1UIxVE7mKAK8WuV3EeAWDAhWYeETvaUxnmRdhhdx31_hy47W0DVoDljRhesCjByIK/exec";
+        let currentUser = null;
+        let currentPass = null;
+        let isSaving = false;
+        
+        async function handleAuth(action) {
+            const user = document.getElementById('auth-user').value.trim();
+            const pass = document.getElementById('auth-pass').value.trim();
+            const msgEl = document.getElementById('auth-msg');
+            const loadingEl = document.getElementById('auth-loading');
+            
+            if(!user || !pass) { msgEl.innerText = "กรุณากรอก Username และ Password"; return; }
+            
+            msgEl.innerText = "";
+            loadingEl.style.display = "block";
+            document.getElementById('btn-login').disabled = true;
+            document.getElementById('btn-register').disabled = true;
+            
+            try {
+                const response = await fetch(APPSCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ action: action, username: user, password: pass })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (action === 'login') {
+                        currentUser = user;
+                        currentPass = pass;
+                        document.getElementById('auth-modal').style.display = 'none';
+                        if (result.saveData && result.saveData !== "{}") {
+                            loadGameData(JSON.parse(result.saveData));
+                        }
+                    } else {
+                        msgEl.innerText = "✅ " + result.message;
+                        msgEl.style.color = "#4CAF50";
+                    }
+                } else {
+                    msgEl.innerText = "❌ " + result.message;
+                    msgEl.style.color = "#F44336";
+                }
+            } catch(e) {
+                msgEl.innerText = "❌ การเชื่อมต่อผิดพลาด";
+                msgEl.style.color = "#F44336";
+            }
+            
+            loadingEl.style.display = "none";
+            document.getElementById('btn-login').disabled = false;
+            document.getElementById('btn-register').disabled = false;
+        }
+
+        function getSaveState() {
+            return {
+                money, unlockedPlots, houseLevel, waterDrops,
+                playerLevel, playerExp, expToNext,
+                inventory, animalInventory,
+                plotStates: plots.map(p => ({
+                    locked: p.userData.locked,
+                    state: p.userData.state,
+                    timer: p.userData.timer,
+                    growTime: p.userData.growTime,
+                    type: p.userData.seedType
+                })),
+                animalStates: myAnimals.map(a => ({
+                    type: a.type,
+                    timer: a.timer,
+                    ready: a.ready,
+                    x: a.mesh.position.x,
+                    y: a.mesh.position.y,
+                    z: a.mesh.position.z
+                }))
+            };
+        }
+
+        async function manualSaveGame() {
+            if(!currentUser) {
+                const btn = document.getElementById('btn-save-game');
+                btn.innerText = "❌ ต้อง Login ก่อน";
+                setTimeout(() => { btn.innerText = "💾 บันทึกเกม"; }, 2000);
+                return;
+            }
+            const btn = document.getElementById('btn-save-game');
+            btn.innerText = "⏳ กำลังบันทึก...";
+            await saveGameToCloud();
+            btn.innerText = "✅ บันทึกสำเร็จ";
+            setTimeout(() => { btn.innerText = "💾 บันทึกเกม"; }, 2000);
+        }
+
+        async function saveGameToCloud() {
+            if(!currentUser || isSaving) return;
+            isSaving = true;
+            try {
+                const data = JSON.stringify(getSaveState());
+                await fetch(APPSCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    keepalive: true,
+                    body: new URLSearchParams({ action: 'save', username: currentUser, password: currentPass, saveData: data })
+                });
+            } catch(e) { console.error('Save failed', e); }
+            isSaving = false;
+        }
+
+        function loadGameData(data) {
+            money = data.money || 100;
+            unlockedPlots = data.unlockedPlots || 6;
+            houseLevel = data.houseLevel || 1;
+            waterDrops = data.waterDrops || 0;
+            playerLevel = data.playerLevel || 1;
+            playerExp = data.playerExp || 0;
+            expToNext = data.expToNext || 100;
+            if(data.inventory) inventory = data.inventory;
+            if(data.animalInventory) animalInventory = data.animalInventory;
+            
+            lv1Group.visible = houseLevel === 1;
+            lv2Group.visible = houseLevel === 2;
+            lv3Group.visible = houseLevel === 3;
+            
+            bridge1.visible = playerLevel >= 3;
+            bridge2.visible = playerLevel >= 5;
+            const island2Lbl = document.getElementById('island2-label');
+            const island3Lbl = document.getElementById('island3-label');
+            if(island2Lbl) island2Lbl.style.display = playerLevel < 3 ? 'block' : 'none';
+            if(island3Lbl) island3Lbl.style.display = playerLevel < 5 ? 'block' : 'none';
+
+            if(data.plotStates) {
+                data.plotStates.forEach((state, i) => {
+                    if(!plots[i]) return;
+                    plots[i].userData.locked = state.locked;
+                    plots[i].material = state.locked ? matPlotLocked : matPlot;
+                    plots[i].userData.state = state.state;
+                    
+                    if(plots[i].userData.plantMesh) {
+                        plots[i].remove(plots[i].userData.plantMesh);
+                        plots[i].remove(plots[i].userData.barMesh);
+                        plots[i].userData.plantMesh = null;
+                        plots[i].userData.barMesh = null;
+                    }
+                    
+                    if(state.state === 'growing' || state.state === 'ready') {
+                        plots[i].userData.seedType = state.type;
+                        plots[i].userData.timer = state.timer;
+                        plots[i].userData.growTime = state.growTime;
+                        
+                        const plantMesh = createPlantModel(state.type);
+                        const isReady = (state.state === 'ready');
+                        plantMesh.scale.set(isReady ? 1 : 0.1, isReady ? 1 : 0.1, isReady ? 1 : 0.1);
+                        if (isReady) plantMesh.material.color.setHex(seedData[state.type].color);
+                        plots[i].add(plantMesh);
+                        plots[i].userData.plantMesh = plantMesh;
+                        
+                        const bar = createProgressBar();
+                        bar.position.set(0, 2, 0);
+                        bar.visible = !isReady;
+                        if(!isReady) {
+                            bar.userData.fg.scale.x = Math.max(0.01, state.timer / state.growTime);
+                        }
+                        plots[i].add(bar);
+                        plots[i].userData.barMesh = bar;
+                    }
+                });
+            }
+
+            if(data.animalStates) {
+                myAnimals.forEach(a => scene.remove(a.mesh));
+                myAnimals.length = 0;
+                
+                data.animalStates.forEach(st => {
+                    const mesh = createAnimalMesh(st.type);
+                    mesh.position.set(st.x, st.y, st.z);
+                    scene.add(mesh);
+                    const aObj = { type: st.type, timer: st.timer, ready: st.ready, mesh: mesh, vel: new THREE.Vector3() };
+                    if(st.ready) mesh.userData.yieldBox.visible = true;
+                    myAnimals.push(aObj);
+                });
+            }
+            updateUI();
+        }
+
+        window.addEventListener('beforeunload', () => { if(currentUser) saveGameToCloud(); });
+        document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && currentUser) saveGameToCloud(); });
+
+        // --- Game State ---
+        let money = 100;
+        let unlockedPlots = 6;
+        const maxPlots = 24;
+        let houseLevel = 1;
+        let activeSeed = 'tomato';
+        let waterDrops = 0;
+        
+        let playerLevel = 1;
+        let playerExp = 0;
+        let expToNext = 100;
+
+        let inventory = { tomato: 0, carrot: 0, cabbage: 0, corn: 0, pumpkin: 0, eggplant: 0 };
+        const seedData = {
+            tomato: { name: 'มะเขือเทศ', cost: 10, sell: 25, time: 5, color: 0xff3333 },
+            carrot: { name: 'แครอท', cost: 20, sell: 60, time: 8, color: 0xff8800 },
+            cabbage: { name: 'กะหล่ำปลี', cost: 50, sell: 200, time: 12, color: 0x90EE90 },
+            corn: { name: 'ข้าวโพด', cost: 100, sell: 400, time: 20, color: 0xFFD700 },
+            pumpkin: { name: 'ฟักทอง', cost: 250, sell: 1000, time: 35, color: 0xFF8C00 },
+            eggplant: { name: 'มะเขือม่วง', cost: 500, sell: 2500, time: 60, color: 0x800080 }
+        };
+
+        let animalInventory = { chicken: 0, pig: 0, cow: 0 };
+        const animalData = {
+            chicken: { name: 'ไก่', cost: 200, sell: 50, time: 15 },
+            pig: { name: 'หมู', cost: 500, sell: 150, time: 30 },
+            cow: { name: 'วัว', cost: 1000, sell: 350, time: 45 }
+        };
+        const myAnimals = [];
+
+        const compQuestions = [
+            { q: "CPU ย่อมาจากอะไร?", ans: "Central Processing Unit", options: ["Computer Personal Unit", "Central Process Utility", "Central Power Unit"] },
+            { q: "อุปกรณ์ใดทำหน้าที่เก็บข้อมูลถาวร?", ans: "Hard Disk", options: ["RAM", "CPU", "Monitor"] },
+            { q: "RAM ย่อมาจากอะไร?", ans: "Random Access Memory", options: ["Read Access Memory", "Run Access Memory", "Random Active Memory"] },
+            { q: "ส่วนใดเปรียบเสมือนสมองของคอมพิวเตอร์?", ans: "CPU", options: ["RAM", "Hard Disk", "Mainboard"] },
+            { q: "ระบบปฏิบัติการใดเป็น Open Source?", ans: "Linux", options: ["Windows", "macOS", "iOS"] },
+            { q: "ข้อใดคือภาษาเขียนโปรแกรม?", ans: "Python", options: ["HTML", "CSS", "Photoshop"] },
+            { q: "1 Byte มีกี่ Bit?", ans: "8", options: ["4", "16", "32"] },
+            { q: "WWW ย่อมาจากอะไร?", ans: "World Wide Web", options: ["World Web Wide", "Web World Wide", "World Wide Wifi"] },
+            { q: "พอร์ตใดใช้เชื่อมต่อจอภาพมากที่สุดปัจจุบัน?", ans: "HDMI", options: ["USB", "VGA", "LAN"] },
+            { q: "ซอฟต์แวร์ที่ใช้ท่องเว็บเรียกว่าอะไร?", ans: "Web Browser", options: ["Web Server", "Search Engine", "Website"] }
+        ];
+
+        // --- Audio (Tone.js) ---
+        let synth;
+        let audioInitialized = false;
+
+        function initAudio() {
+            if (audioInitialized) return;
+            Tone.start();
+            synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.01, decay: 0.1, sustain: 0.3, release: 1 }
+            }).toDestination();
+            synth.volume.value = -10;
+            audioInitialized = true;
+        }
+
+        function playSound(type) {
+            if (!audioInitialized) return;
+            const now = Tone.now();
+            switch(type) {
+                case 'plant': synth.triggerAttackRelease("C5", "16n", now); break;
+                case 'harvest': synth.triggerAttackRelease(["E5", "G5", "C6"], "8n", now); break;
+                case 'error': synth.triggerAttackRelease("C3", "8n", now); break;
+                case 'coin': synth.triggerAttackRelease("B5", "16n", now); break;
+                case 'win': synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n", now); break;
+                case 'lose': synth.triggerAttackRelease(["C3", "G2"], "4n", now); break;
+                case 'upgrade': synth.triggerAttackRelease(["G4", "B4", "D5", "G5"], "2n", now); break;
+            }
+        }
+
+        // --- Three.js Setup ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.015);
+        
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 35, 50);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById('game-container').appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; 
+        controls.minDistance = 10;
+        controls.maxDistance = 100;
+        controls.target.set(0, 0, 0);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 40, 20);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.left = -50;
+        dirLight.shadow.camera.right = 50;
+        dirLight.shadow.camera.top = 50;
+        dirLight.shadow.camera.bottom = -50;
+        scene.add(dirLight);
+
+        // Materials
+        const matGrass = new THREE.MeshLambertMaterial({ color: 0x7CB342, flatShading: true });
+        const matSand = new THREE.MeshLambertMaterial({ color: 0xEEDC82, flatShading: true });
+        const matOcean = new THREE.MeshPhongMaterial({ color: 0x4FC3F7, transparent: true, opacity: 0.8, flatShading: true, shininess: 80 });
+        const matWood = new THREE.MeshLambertMaterial({ color: 0x795548, flatShading: true });
+        const matLeaves = new THREE.MeshLambertMaterial({ color: 0x43A047, flatShading: true });
+        const matPlot = new THREE.MeshLambertMaterial({ color: 0x5D4037 });
+        const matPlotLocked = new THREE.MeshLambertMaterial({ color: 0xAAAAAA });
+
+        // --- Environment ---
+        const oceanGeo = new THREE.PlaneGeometry(350, 350, 60, 60);
+        oceanGeo.rotateX(-Math.PI / 2);
+        const ocean = new THREE.Mesh(oceanGeo, matOcean);
+        ocean.position.y = -2;
+        scene.add(ocean);
+        const oceanInitialVertices = [];
+        const posAttr = oceanGeo.attributes.position;
+        for(let i=0; i<posAttr.count; i++) oceanInitialVertices.push(posAttr.getZ(i)); 
+
+        function createIsland(radius, x, z) {
+            const group = new THREE.Group();
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius*0.9, 3, 32), matGrass);
+            top.position.y = 1.5;
+            top.receiveShadow = true;
+            top.castShadow = true;
+            const bottom = new THREE.Mesh(new THREE.CylinderGeometry(radius*0.9, radius*0.7, 3, 32), matSand);
+            bottom.position.y = -1.5;
+            bottom.receiveShadow = true;
+            group.add(top, bottom);
+            group.position.set(x, 0, z);
+            scene.add(group);
+            return group;
+        }
+
+        const mainIslandRadius = 32;
+        const mainIsland = createIsland(mainIslandRadius, 0, 0);
+        
+        const island2Pos = new THREE.Vector3(-45, 0, 0);
+        const island2 = createIsland(15, island2Pos.x, island2Pos.z);
+        const island2Anchor = new THREE.Object3D();
+        island2Anchor.position.set(island2Pos.x, 3, island2Pos.z);
+        scene.add(island2Anchor);
+        
+        const island3Pos = new THREE.Vector3(45, 0, 0);
+        const island3 = createIsland(18, island3Pos.x, island3Pos.z);
+        const island3Anchor = new THREE.Object3D();
+        island3Anchor.position.set(island3Pos.x, 3, island3Pos.z);
+        scene.add(island3Anchor);
+
+        // Bridges
+        function createBridge(p1, p2) {
+            const distance = p1.distanceTo(p2);
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 0.5, distance), matWood);
+            mesh.position.copy(p1).lerp(p2, 0.5);
+            mesh.position.y = 2.8;
+            mesh.lookAt(p2);
+            mesh.receiveShadow = true;
+            mesh.castShadow = true;
+            scene.add(mesh);
+            return mesh;
+        }
+        const bridge1 = createBridge(new THREE.Vector3(-24,0,0), island2Pos);
+        bridge1.visible = false;
+        const bridge2 = createBridge(new THREE.Vector3(24,0,0), island3Pos);
+        bridge2.visible = false;
+
+        // Trees
+        const trees = [];
+        function createTree(x, z, scale=1) {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 2.5, 6), matWood);
+            trunk.position.y = 1.25;
+            trunk.castShadow = true;
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(2, 4, 6), matLeaves);
+            leaves.position.y = 3.5;
+            leaves.castShadow = true;
+            group.add(trunk, leaves);
+            group.position.set(x, 3, z);
+            group.scale.setScalar(scale);
+            scene.add(group);
+            trees.push(group);
+        }
+        for(let i=0; i<12; i++) {
+            const angle = (i/12) * Math.PI * 2;
+            const r = mainIslandRadius - 4;
+            // Leave gaps for bridges and house
+            if(Math.abs(Math.cos(angle)) > 0.8) continue; // bridges left/right
+            if(Math.sin(angle) < -0.8) continue; // house back
+            if(Math.sin(angle) > 0.8) continue; // front
+            createTree(Math.cos(angle)*r, Math.sin(angle)*r, 0.8 + Math.random()*0.6);
+        }
+
+        // House
+        const houseGroup = new THREE.Group();
+        houseGroup.position.set(0, 3, -22);
+        scene.add(houseGroup);
+
+        const houseMatBase = new THREE.MeshLambertMaterial({color: 0xFFFFFF});
+        const houseMatRoof = new THREE.MeshLambertMaterial({color: 0xEF5350});
+        const houseMatRoof2 = new THREE.MeshLambertMaterial({color: 0x42A5F5});
+
+        const h1Base = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 5), houseMatBase);
+        h1Base.position.y = 2; h1Base.castShadow = true;
+        const h1Roof = new THREE.Mesh(new THREE.ConeGeometry(4, 3, 4), houseMatRoof);
+        h1Roof.position.y = 5.5; h1Roof.rotation.y = Math.PI/4; h1Roof.castShadow = true;
+        const lv1Group = new THREE.Group(); lv1Group.add(h1Base, h1Roof); houseGroup.add(lv1Group);
+
+        const h2Base = new THREE.Mesh(new THREE.BoxGeometry(7, 5, 6), houseMatBase);
+        h2Base.position.y = 2.5; h2Base.castShadow = true;
+        const h2Roof = new THREE.Mesh(new THREE.ConeGeometry(6, 4, 4), houseMatRoof2);
+        h2Roof.position.y = 7; h2Roof.rotation.y = Math.PI/4; h2Roof.castShadow = true;
+        const lv2Group = new THREE.Group(); lv2Group.add(h2Base, h2Roof); lv2Group.visible = false; houseGroup.add(lv2Group);
+
+        const h3Base = new THREE.Mesh(new THREE.BoxGeometry(8, 7, 7), houseMatBase);
+        h3Base.position.y = 3.5; h3Base.castShadow = true;
+        const h3Roof = new THREE.Mesh(new THREE.ConeGeometry(7, 5, 4), houseMatRoof2);
+        h3Roof.position.y = 9.5; h3Roof.rotation.y = Math.PI/4; h3Roof.castShadow = true;
+        const h3Chimney = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4, 1.5), new THREE.MeshLambertMaterial({color: 0x7F8C8D}));
+        h3Chimney.position.set(-2, 8, -1);
+        const lv3Group = new THREE.Group(); lv3Group.add(h3Base, h3Roof, h3Chimney); lv3Group.visible = false; houseGroup.add(lv3Group);
+
+        // Well
+        const wellGroup = new THREE.Group();
+        wellGroup.position.set(-18, 3, 18);
+        const wellBase = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 2.5, 12), new THREE.MeshLambertMaterial({color: 0x95A5A6}));
+        wellBase.position.y = 1.25; wellBase.castShadow = true;
+        const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(2.5, 2, 4), houseMatRoof);
+        wellRoof.position.y = 4.5; wellRoof.rotation.y = Math.PI/4; wellRoof.castShadow = true;
+        const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,3,4), matWood); p1.position.set(1.5, 2.5, 0);
+        const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,3,4), matWood); p2.position.set(-1.5, 2.5, 0);
+        wellGroup.add(wellBase, wellRoof, p1, p2);
+        wellGroup.userData = { isWell: true };
+        scene.add(wellGroup);
+
+        // Cute Robot
+        const robot = new THREE.Group();
+        robot.position.set(0, 3, 10); 
+        scene.add(robot);
+        const rMatBody = new THREE.MeshLambertMaterial({color: 0x2980B9});
+        const rMatHead = new THREE.MeshLambertMaterial({color: 0xECF0F1});
+        const rMatLimb = new THREE.MeshLambertMaterial({color: 0xF1C40F});
+        const rMatBlush = new THREE.MeshBasicMaterial({color: 0xFFB6C1});
+        
+        const rBody = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 1.2, 16), rMatBody);
+        rBody.position.y = 1.2; rBody.castShadow = true;
+        const rHead = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1, 16), rMatHead);
+        rHead.position.y = 2.4; rHead.castShadow = true;
+        
+        // Face
+        const eyeMat = new THREE.MeshBasicMaterial({color: 0x333333});
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), eyeMat); eyeL.position.set(-0.3, 2.4, 0.65);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), eyeMat); eyeR.position.set(0.3, 2.4, 0.65);
+        const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), rMatBlush); blushL.position.set(-0.4, 2.2, 0.6);
+        const blushR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), rMatBlush); blushR.position.set(0.4, 2.2, 0.6);
+        
+        // Ears (Cat-like)
+        const earL = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 8), rMatLimb); earL.position.set(-0.4, 3.0, 0);
+        const earR = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 8), rMatLimb); earR.position.set(0.4, 3.0, 0);
+        
+        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.8), rMatLimb); armL.position.set(-1, 1.2, 0);
+        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.8), rMatLimb); armR.position.set(1, 1.2, 0);
+        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.6), rMatLimb); legL.position.set(-0.3, 0.3, 0);
+        const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.6), rMatLimb); legR.position.set(0.3, 0.3, 0);
+        
+        robot.add(rBody, rHead, eyeL, eyeR, blushL, blushR, earL, earR, armL, armR, legL, legR);
+        robot.userData = { isRobot: true };
+        
+        const robotAnchor = new THREE.Object3D();
+        robotAnchor.position.set(0, 4, 0);
+        robot.add(robotAnchor);
+
+        // Plots (Grid 6x4 = 24)
+        const plots = [];
+        const plotGroup = new THREE.Group();
+        plotGroup.position.set(0, 3.05, 0);
+        scene.add(plotGroup);
+
+        for(let i=0; i<maxPlots; i++) {
+            const r = Math.floor(i / 6);
+            const c = i % 6;
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 2.8), i < 6 ? matPlot : matPlotLocked);
+            mesh.position.set(c * 3 - 7.5, 0, r * 3 - 4.5);
+            mesh.receiveShadow = true;
+            mesh.userData = { id: i, locked: i >= 6, state: 'empty', plantMesh: null, barMesh: null, timer: 0, growTime: 1 };
+            plotGroup.add(mesh);
+            plots.push(mesh);
+        }
+
+        // Animal Meshes
+        function createAnimalMesh(type) {
+            const group = new THREE.Group();
+            if(type === 'chicken') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 1), new THREE.MeshLambertMaterial({color: 0xffffff}));
+                body.position.y = 0.5; body.castShadow = true;
+                const comb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.4), new THREE.MeshLambertMaterial({color: 0xff0000}));
+                comb.position.set(0, 1, 0.3);
+                group.add(body, comb);
+            } else if(type === 'pig') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1.5), new THREE.MeshLambertMaterial({color: 0xFFC0CB}));
+                body.position.y = 0.6; body.castShadow = true;
+                const snout = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.2), new THREE.MeshLambertMaterial({color: 0xFF69B4}));
+                snout.position.set(0, 0.6, 0.8);
+                group.add(body, snout);
+            } else if(type === 'cow') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 2.5), new THREE.MeshLambertMaterial({color: 0xffffff}));
+                body.position.y = 1; body.castShadow = true;
+                const spot = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.8, 1), new THREE.MeshLambertMaterial({color: 0x333333}));
+                spot.position.y = 1; spot.position.z = -0.2;
+                group.add(body, spot);
+            }
+            // Yield Icon
+            const yieldBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial({color: 0xFFD700}));
+            yieldBox.position.y = 2.5;
+            yieldBox.visible = false;
+            group.add(yieldBox);
+            group.userData.yieldBox = yieldBox;
+            return group;
+        }
+
+        // Plants 
+        function createPlantModel(type) {
+            const group = new THREE.Group();
+            let mesh;
+            if(type === 'tomato') {
+                mesh = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 8), new THREE.MeshLambertMaterial({color: seedData.tomato.color}));
+                mesh.position.y = 0.8;
+                const top = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1, 0.4), matLeaves); top.position.y = 1.7;
+                group.add(mesh, top);
+            } else if(type === 'carrot') {
+                mesh = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.5, 6), new THREE.MeshLambertMaterial({color: seedData.carrot.color}));
+                mesh.rotation.x = Math.PI; mesh.position.y = 0.75;
+                const top = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 4), matLeaves); top.position.y = 1.7;
+                group.add(mesh, top);
+            } else if(type === 'cabbage') {
+                mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8), new THREE.MeshLambertMaterial({color: seedData.cabbage.color, flatShading:true}));
+                mesh.position.y = 0.8; group.add(mesh);
+            } else if(type === 'corn') {
+                mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.8, 8), new THREE.MeshLambertMaterial({color: seedData.corn.color}));
+                mesh.position.y = 1;
+                const top = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 4), matLeaves); top.position.y = 0.5;
+                group.add(mesh, top);
+            } else if(type === 'pumpkin') {
+                mesh = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 12), new THREE.MeshLambertMaterial({color: seedData.pumpkin.color, flatShading:true}));
+                mesh.scale.y = 0.7; mesh.position.y = 0.7;
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1, 0.4), matWood); stem.position.y = 1.5;
+                group.add(mesh, stem);
+            } else if(type === 'eggplant') {
+                mesh = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 12), new THREE.MeshLambertMaterial({color: seedData.eggplant.color}));
+                mesh.scale.set(0.8, 2, 0.8); mesh.position.y = 1.2;
+                const top = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1, 0.3), matLeaves); top.position.y = 2.4;
+                group.add(mesh, top);
+            }
+            group.traverse(c => { if(c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+            return group;
+        }
+
+        function createProgressBar() {
+            const group = new THREE.Group();
+            const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.4), new THREE.MeshBasicMaterial({color: 0x333333}));
+            const fg = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.3), new THREE.MeshBasicMaterial({color: 0x4CAF50}));
+            fg.position.z = 0.01;
+            group.add(bg, fg);
+            group.userData.fg = fg;
+            return group;
+        }
+
+        // --- Particles System ---
+        const particles = [];
+        function emitParticles(pos, color, count, type) {
+            for(let i=0; i<count; i++) {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({color: color}));
+                mesh.position.copy(pos);
+                if(type === 'water') {
+                    mesh.position.x += (Math.random()-0.5)*15;
+                    mesh.position.z += (Math.random()-0.5)*15;
+                    mesh.position.y += Math.random()*5 + 5;
+                }
+                mesh.userData = { vel: new THREE.Vector3((Math.random()-0.5)*5, Math.random()*5, (Math.random()-0.5)*5), life: 1 + Math.random(), type: type };
+                scene.add(mesh);
+                particles.push(mesh);
+            }
+        }
+
+        // --- Core Logic ---
+        function updateUI() {
+            document.getElementById('level-display').innerText = playerLevel;
+            document.getElementById('exp-display').innerText = `${playerExp}/${expToNext}`;
+            document.getElementById('money-display').innerText = money;
+            document.getElementById('water-display').innerText = waterDrops;
+            
+            let invCount = Object.values(inventory).reduce((a, b) => a + b, 0) + Object.values(animalInventory).reduce((a, b) => a + b, 0);
+            document.getElementById('inv-display').innerText = invCount;
+            document.getElementById('plots-count').innerText = unlockedPlots;
+            document.getElementById('house-lv-display').innerText = houseLevel;
+            
+            document.getElementById('btn-buy-plot').innerText = (unlockedPlots >= maxPlots) ? 'MAX' : '150 💰';
+            document.getElementById('btn-buy-plot').disabled = (unlockedPlots >= maxPlots);
+            
+            let hPrice = houseLevel === 1 ? 300 : (houseLevel === 2 ? 800 : 'MAX');
+            document.getElementById('btn-buy-house').innerText = hPrice === 'MAX' ? 'MAX' : hPrice + ' 💰';
+            document.getElementById('btn-buy-house').disabled = (houseLevel >= 3);
+        }
+
+        function showFloatingText(text, x, y, color) {
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            el.innerText = text;
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.color = color;
+            document.body.appendChild(el);
+            setTimeout(() => { el.remove(); }, 1500);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        function gainExp(amount, x, y) {
+            playerExp += amount;
+            if(x && y) showFloatingText(`+${amount} EXP`, x, y, '#ff9800');
+            
+            if(playerExp >= expToNext) {
+                playerExp -= expToNext;
+                playerLevel++;
+                expToNext = Math.floor(expToNext * 1.5);
+                
+                document.getElementById('lu-level').innerText = playerLevel;
+                let unlockMsg = "";
+                if(playerLevel === 3) {
+                    unlockMsg = "ปลดล็อค: เกาะปศุสัตว์ (เลี้ยงสัตว์ได้แล้ว!)";
+                    bridge1.visible = true;
+                    showToast(unlockMsg);
+                } else if(playerLevel === 5) {
+                    unlockMsg = "ปลดล็อค: เกาะพืชศักดิ์สิทธิ์ (พื้นที่กว้างขึ้น!)";
+                    bridge2.visible = true;
+                    showToast(unlockMsg);
+                }
+                document.getElementById('lu-unlock-msg').innerText = unlockMsg;
+                document.getElementById('level-up-modal').classList.remove('hidden');
+                playSound('upgrade');
+            }
+            updateUI();
+        }
+
+        window.closeLevelUp = function() {
+            money += 500;
+            playSound('coin');
+            document.getElementById('level-up-modal').classList.add('hidden');
+            updateUI();
+        };
+
+        function plant(plot, x, y) {
+            const seed = seedData[activeSeed];
+            if(money >= seed.cost) {
+                money -= seed.cost;
+                showFloatingText(`-${seed.cost}`, x, y, '#ff5252');
+                playSound('plant');
+                
+                plot.userData.state = 'growing';
+                plot.userData.timer = 0;
+                plot.userData.growTime = seed.time;
+                plot.userData.seedType = activeSeed;
+                
+                const plantMesh = createPlantModel(activeSeed);
+                plantMesh.scale.set(0.1, 0.1, 0.1);
+                plot.add(plantMesh);
+                plot.userData.plantMesh = plantMesh;
+                
+                const bar = createProgressBar();
+                bar.position.set(0, 2, 0);
+                plot.add(bar);
+                plot.userData.barMesh = bar;
+                
+                updateUI();
+            } else {
+                showFloatingText(`เงินไม่พอ!`, x, y, '#ff5252');
+                playSound('error');
+            }
+        }
+
+        function harvest(plot, x, y) {
+            inventory[plot.userData.seedType]++;
+            plot.remove(plot.userData.plantMesh);
+            plot.userData.state = 'empty';
+            plot.userData.plantMesh = null;
+            showFloatingText(`+1`, x, y, '#4CAF50');
+            playSound('harvest');
+            gainExp(10, x, y - 30);
+            updateUI();
+        }
+
+        window.buyAnimal = function(type) {
+            if(playerLevel < 3) { playSound('error'); return; }
+            const cost = animalData[type].cost;
+            if(money >= cost) {
+                money -= cost;
+                playSound('upgrade');
+                const aMesh = createAnimalMesh(type);
+                aMesh.position.copy(island2Pos);
+                aMesh.position.y = 3;
+                aMesh.position.x += (Math.random()-0.5)*10;
+                aMesh.position.z += (Math.random()-0.5)*10;
+                scene.add(aMesh);
+                
+                myAnimals.push({
+                    type: type,
+                    timer: 0,
+                    ready: false,
+                    mesh: aMesh,
+                    vel: new THREE.Vector3()
+                });
+                updateUI();
+            } else { playSound('error'); }
+        }
+
+        function collectAnimal(animal, x, y) {
+            animalInventory[animal.type]++;
+            animal.ready = false;
+            animal.timer = 0;
+            animal.mesh.userData.yieldBox.visible = false;
+            showFloatingText(`+1 ${animalData[animal.type].yield}`, x, y, '#4CAF50');
+            playSound('harvest');
+            gainExp(15, x, y - 30);
+            updateUI();
+        }
+
+        window.sellAll = function() {
+            let total = 0;
+            for(const [key, qty] of Object.entries(inventory)) { total += qty * seedData[key].sell; inventory[key] = 0; }
+            for(const [key, qty] of Object.entries(animalInventory)) { total += qty * animalData[key].sell; animalInventory[key] = 0; }
+            
+            if(total > 0) {
+                money += total;
+                playSound('coin');
+                const rect = document.getElementById('top-bar').getBoundingClientRect();
+                showFloatingText(`+${total} 💰`, rect.left + rect.width/2, rect.bottom + 20, '#FFD700');
+                updateUI();
+            }
+        };
+
+        window.selectSeed = function(type) {
+            activeSeed = type;
+            document.querySelectorAll('.seed-card').forEach(c => c.classList.remove('active'));
+            document.getElementById(`seed-${type}`).classList.add('active');
+            initAudio();
+        };
+
+        window.openShop = function() { document.getElementById('shop-modal').classList.remove('hidden'); initAudio(); };
+        window.closeShop = function() { document.getElementById('shop-modal').classList.add('hidden'); };
+        window.switchTab = function(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-seeds').style.display = tab === 'seeds' ? 'block' : 'none';
+            document.getElementById('tab-animals').style.display = tab === 'animals' ? 'block' : 'none';
+            document.getElementById('tab-build').style.display = tab === 'build' ? 'block' : 'none';
+        };
+
+        window.buyPlot = function() {
+            if(unlockedPlots < maxPlots && money >= 150) {
+                money -= 150;
+                plots[unlockedPlots].userData.locked = false;
+                plots[unlockedPlots].material = matPlot;
+                unlockedPlots++;
+                playSound('upgrade');
+                updateUI();
+            } else if(money < 150) {
+                playSound('error');
+            }
+        };
+
+        window.buyHouse = function() {
+            const cost = houseLevel === 1 ? 300 : 800;
+            if(houseLevel < 3 && money >= cost) {
+                money -= cost;
+                houseLevel++;
+                lv1Group.visible = false;
+                lv2Group.visible = houseLevel === 2;
+                lv3Group.visible = houseLevel === 3;
+                playSound('upgrade');
+                updateUI();
+            } else {
+                playSound('error');
+            }
+        };
+
+        // --- Quizzes ---
+        let robotState = 'idle';
+        let robotTimer = 0;
+        let buffMultiplier = 1;
+        let currentQuizAns = null;
+        let currentQuizAction = null;
+
+        function generateQuizData() {
+            const isComputer = Math.random() > 0.5;
+            if(isComputer) {
+                const qData = compQuestions[Math.floor(Math.random()*compQuestions.length)];
+                let opts = [qData.ans, ...qData.options];
+                opts.sort(() => Math.random() - 0.5);
+                return { q: qData.q, ans: qData.ans, opts: opts };
+            } else {
+                const ops = ['+', '-', '*'];
+                const op = ops[Math.floor(Math.random()*ops.length)];
+                let a, b, ans;
+                if(op === '+') { a = Math.floor(Math.random()*20)+1; b = Math.floor(Math.random()*20)+1; ans = a+b; }
+                if(op === '-') { a = Math.floor(Math.random()*20)+10; b = Math.floor(Math.random()*a)+1; ans = a-b; }
+                if(op === '*') { a = Math.floor(Math.random()*10)+2; b = Math.floor(Math.random()*8)+2; ans = a*b; }
+                let opts = [ans];
+                while(opts.length < 4) {
+                    let wrong = ans + (Math.floor(Math.random()*11)-5);
+                    if(wrong !== ans && !opts.includes(wrong) && wrong >= 0) opts.push(wrong);
+                }
+                opts.sort(() => Math.random() - 0.5);
+                return { q: `${a} ${op} ${b} = ?`, ans: ans, opts: opts };
+            }
+        }
+
+        function openQuiz(type) {
+            currentQuizAction = type;
+            const data = generateQuizData();
+            currentQuizAns = data.ans;
+            
+            document.getElementById('quiz-title').innerText = type === 'robot' ? '🤖 คำถาม' : '💧 เติมน้ำที่บ่อ';
+            document.getElementById('quiz-subtitle').innerText = type === 'robot' ? 'ตอบถูกรับ Buff น้ำมนต์เร่งโต 1.5 เท่า (10 วินาที)' : 'ตอบคำถามถูกรับน้ำ 2 หยด!';
+            document.getElementById('quiz-q').innerText = data.q;
+            
+            const btns = document.querySelectorAll('.quiz-btn');
+            btns.forEach((btn, i) => {
+                btn.innerText = data.opts[i] !== undefined ? data.opts[i] : "";
+                btn.onclick = () => submitQuiz(data.opts[i] === currentQuizAns);
+            });
+            document.getElementById('quiz-modal').classList.remove('hidden');
+        }
+
+        function submitQuiz(isCorrect) {
+            document.getElementById('quiz-modal').classList.add('hidden');
+            if(isCorrect) {
+                playSound('win');
+                gainExp(20, window.innerWidth/2, window.innerHeight/2 - 50);
+                if(currentQuizAction === 'robot') {
+                    robotState = 'watering';
+                    robotTimer = 10;
+                    buffMultiplier = 1.5;
+                    document.getElementById('robot-label').innerText = "รดน้ำ 💦";
+                    document.getElementById('robot-label').style.background = "rgba(76, 175, 80, 0.8)";
+                } else {
+                    waterDrops += 2;
+                    showFloatingText("+2 💧", window.innerWidth/2, window.innerHeight/2, "#2196F3");
+                    updateUI();
+                }
+            } else {
+                playSound('error');
+                if(currentQuizAction === 'robot') {
+                    robotState = 'broken';
+                    robotTimer = 10;
+                    document.getElementById('robot-label').style.background = "rgba(244, 67, 54, 0.8)";
+                }
+            }
+        }
+        window.closeQuiz = function() { document.getElementById('quiz-modal').classList.add('hidden'); }
+
+        // --- Input & Movement ---
+        const keys = { w:false, a:false, s:false, d:false };
+        window.addEventListener('keydown', e => {
+            const k = e.key.toLowerCase(); if(keys.hasOwnProperty(k)) keys[k] = true;
+            if(e.key === 'ArrowUp') keys.w = true; if(e.key === 'ArrowDown') keys.s = true;
+            if(e.key === 'ArrowLeft') keys.a = true; if(e.key === 'ArrowRight') keys.d = true;
+        });
+        window.addEventListener('keyup', e => {
+            const k = e.key.toLowerCase(); if(keys.hasOwnProperty(k)) keys[k] = false;
+            if(e.key === 'ArrowUp') keys.w = false; if(e.key === 'ArrowDown') keys.s = false;
+            if(e.key === 'ArrowLeft') keys.a = false; if(e.key === 'ArrowRight') keys.d = false;
+        });
+
+        let joyMoveX = 0, joyMoveY = 0;
+        const manager = nipplejs.create({ zone: document.getElementById('joystick-zone'), mode: 'static', position: { left: '50%', top: '50%' }, color: 'white', size: 100 });
+        manager.on('move', (e, data) => { joyMoveX = data.vector.x; joyMoveY = -data.vector.y; });
+        manager.on('end', () => { joyMoveX = 0; joyMoveY = 0; });
+
+        // Boundary Logic
+        function distToSegment(p, v, w) {
+            const l2 = v.distanceToSquared(w);
+            if (l2 === 0) return p.distanceTo(v);
+            let t = ((p.x - v.x) * (w.x - v.x) + (p.z - v.z) * (w.z - v.z)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            const proj = new THREE.Vector3(v.x + t * (w.x - v.x), 0, v.z + t * (w.z - v.z));
+            return p.distanceTo(proj);
+        }
+        
+        function isPositionValid(pos) {
+            if (pos.length() < mainIslandRadius - 1) return true;
+            if (playerLevel >= 3) {
+                if (pos.distanceTo(island2Pos) < 15 - 1) return true;
+                if (distToSegment(pos, new THREE.Vector3(0,0,0), island2Pos) < 2) return true;
+            }
+            if (playerLevel >= 5) {
+                if (pos.distanceTo(island3Pos) < 18 - 1) return true;
+                if (distToSegment(pos, new THREE.Vector3(0,0,0), island3Pos) < 2) return true;
+            }
+            return false;
+        }
+
+        // Raycaster
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('pointerdown', (e) => {
+            initAudio();
+            if(e.target.closest('.glass') && e.target.id !== 'game-container') return;
+            if(e.target.closest('.nipple')) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const animalIntersects = raycaster.intersectObjects(myAnimals.map(a => a.mesh), true);
+            if(animalIntersects.length > 0) {
+                let obj = animalIntersects[0].object;
+                while(obj.parent && obj.parent.type !== 'Scene') obj = obj.parent;
+                const aData = myAnimals.find(a => a.mesh === obj);
+                if(aData && aData.ready) { collectAnimal(aData, e.clientX, e.clientY); return; }
+            }
+
+            const robotIntersects = raycaster.intersectObject(robot, true);
+            if(robotIntersects.length > 0) {
+                if(robotState === 'idle') openQuiz('robot');
+                return;
+            }
+
+            const wellIntersects = raycaster.intersectObject(wellGroup, true);
+            if(wellIntersects.length > 0) {
+                openQuiz('well');
+                return;
+            }
+
+            const plotIntersects = raycaster.intersectObjects(plots, false);
+            if(plotIntersects.length > 0) {
+                const plot = plotIntersects[0].object;
+                if(plot.userData.locked) return;
+                
+                if(plot.userData.state === 'empty') {
+                    plant(plot, e.clientX, e.clientY);
+                } else if(plot.userData.state === 'growing') {
+                    if (waterDrops > 0) {
+                        waterDrops--;
+                        showFloatingText(`-1 💧`, e.clientX, e.clientY, '#2196F3');
+                        playSound('plant');
+                        plot.userData.timer += 5;
+                        updateUI();
+                    }
+                } else if(plot.userData.state === 'ready') {
+                    harvest(plot, e.clientX, e.clientY);
+                }
+            }
+        });
+
+        // --- Main Loop ---
+        const clock = new THREE.Clock();
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            controls.update();
+
+            // Robot Movement
+            let moveX = joyMoveX; let moveZ = joyMoveY;
+            if(keys.w) moveZ -= 1; if(keys.s) moveZ += 1;
+            if(keys.a) moveX -= 1; if(keys.d) moveX += 1;
+
+            if(robotState !== 'broken') {
+                const vel = new THREE.Vector3(moveX, 0, moveZ);
+                if(vel.lengthSq() > 0) {
+                    vel.normalize();
+                    const speed = 12 * dt;
+                    const nextPos = robot.position.clone().add(vel.multiplyScalar(speed));
+                    
+                    if(isPositionValid(nextPos)) robot.position.copy(nextPos);
+                    
+                    robot.lookAt(robot.position.clone().add(vel));
+                    robot.position.y = 3 + Math.abs(Math.sin(time * 15)) * 0.4; // Bobbing
+                } else {
+                    robot.position.y = 3; 
+                }
+            }
+
+            // Animals Update
+            myAnimals.forEach((a, i) => {
+                if(!a.ready) {
+                    a.timer += dt;
+                    if(a.timer >= animalData[a.type].time) {
+                        a.ready = true;
+                        a.mesh.userData.yieldBox.visible = true;
+                        a.mesh.position.y = 3;
+                    } else {
+                        // random move within island 2
+                        if(Math.random() < 0.02) {
+                            a.vel.set((Math.random()-0.5)*2, 0, (Math.random()-0.5)*2);
+                        }
+                        const nPos = a.mesh.position.clone().add(a.vel.clone().multiplyScalar(dt));
+                        if(nPos.distanceTo(island2Pos) < 13) {
+                            a.mesh.position.copy(nPos);
+                            if(a.vel.lengthSq() > 0) a.mesh.lookAt(a.mesh.position.clone().add(a.vel));
+                        } else {
+                            a.vel.multiplyScalar(-1); // bounce back
+                        }
+                        a.mesh.position.y = 3 + Math.abs(Math.sin(time * 10 + i)) * 0.2;
+                    }
+                    a.mesh.userData.yieldBox.rotation.y += dt;
+                }
+            });
+
+            // Ocean wave animation
+            const posAttr = oceanGeo.attributes.position;
+            for(let i=0; i<posAttr.count; i++) {
+                const u = posAttr.getX(i); const v = posAttr.getY(i);
+                posAttr.setZ(i, oceanInitialVertices[i] + Math.sin(u*0.1+time)*0.5 + Math.cos(v*0.1+time)*0.5);
+            }
+            posAttr.needsUpdate = true;
+            trees.forEach((tree, i) => { tree.rotation.x = Math.sin(time*2+i)*0.05; tree.rotation.z = Math.cos(time*1.5+i)*0.05; });
+
+            // House Smoke
+            if(houseLevel === 3 && Math.random() < 0.1) {
+                const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.5, 4, 4), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.6}));
+                smoke.position.set(18, 12, -16);
+                smoke.userData = { vel: new THREE.Vector3((Math.random()-0.5)*0.5, 2 + Math.random(), (Math.random()-0.5)*0.5), life: 2, type: 'smoke' };
+                scene.add(smoke); particles.push(smoke);
+            }
+
+            // Particles
+            for(let i=particles.length-1; i>=0; i--) {
+                const p = particles[i];
+                p.userData.life -= dt;
+                if(p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); continue; }
+                p.position.addScaledVector(p.userData.vel, dt);
+                if(p.userData.type === 'spark') p.userData.vel.y -= 9.8 * dt; 
+                else if(p.userData.type === 'smoke') { p.scale.setScalar(p.userData.life); p.material.opacity = p.userData.life * 0.5; }
+                else if(p.userData.type === 'water') p.userData.vel.y -= 15 * dt;
+            }
+
+            // Plots Update
+            plots.forEach(plot => {
+                if(plot.userData.state === 'growing') {
+                    plot.userData.timer += dt * buffMultiplier;
+                    const prog = plot.userData.timer / plot.userData.growTime;
+                    if(prog >= 1) {
+                        plot.userData.state = 'ready';
+                        plot.remove(plot.userData.barMesh); plot.userData.barMesh = null;
+                        plot.userData.plantMesh.scale.setScalar(1.2);
+                    } else {
+                        const fg = plot.userData.barMesh.userData.fg;
+                        fg.scale.x = Math.max(0.01, prog);
+                        fg.position.x = -(1.9 - 1.9 * prog) / 2;
+                        plot.userData.barMesh.lookAt(camera.position);
+                    }
+                }
+            });
+
+            // Robot State
+            if(robotState === 'watering') {
+                robotTimer -= dt; robot.rotation.y += dt * 8; 
+                if(Math.random() < 0.2) emitParticles(plotGroup.position, 0x4FC3F7, 1, 'water');
+                if(robotTimer <= 0) {
+                    robotState = 'idle'; buffMultiplier = 1; robot.rotation.y = 0;
+                    document.getElementById('robot-label').innerText = "QUIZ 🤖";
+                    document.getElementById('robot-label').style.background = "rgba(255, 255, 255, 0.2)";
+                }
+            } else if(robotState === 'broken') {
+                robotTimer -= dt; robot.position.x += Math.sin(time * 50) * 0.1; 
+                if(Math.random() < 0.1) emitParticles(robot.position.clone().add(new THREE.Vector3(0, 3, 0)), 0xFFD700, 2, 'spark');
+                document.getElementById('robot-label').innerText = `พัง! (${Math.ceil(robotTimer)}s)`;
+                if(robotTimer <= 0) {
+                    robotState = 'idle';
+                    document.getElementById('robot-label').innerText = "QUIZ 🤖";
+                    document.getElementById('robot-label').style.background = "rgba(255, 255, 255, 0.2)";
+                }
+            }
+
+            // Label UI Tracking
+            function trackLabel(anchor, id, yOffset) {
+                const vector = new THREE.Vector3();
+                vector.setFromMatrixPosition(anchor.matrixWorld);
+                vector.project(camera);
+                const el = document.getElementById(id);
+                if (vector.z < 1) { 
+                    el.style.display = 'block';
+                    el.style.left = `${(vector.x*.5+.5)*window.innerWidth}px`;
+                    el.style.top = `${(vector.y*-.5+.5)*window.innerHeight - yOffset}px`;
+                    el.style.transform = 'translate(-50%, -100%)';
+                } else {
+                    el.style.display = 'none';
+                }
+            }
+            trackLabel(robotAnchor, 'robot-label', 0);
+            if(playerLevel < 3) trackLabel(island2Anchor, 'island2-label', 0); else document.getElementById('island2-label').style.display='none';
+            if(playerLevel < 5) trackLabel(island3Anchor, 'island3-label', 0); else document.getElementById('island3-label').style.display='none';
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
